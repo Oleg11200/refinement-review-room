@@ -2,6 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
+import { getSignedMediaUrls } from "@/lib/media.functions";
 import { MAX_GAME_TAG_LENGTH, validateClipFile } from "@/lib/options";
 
 export type Profile = Tables<"profiles">;
@@ -139,9 +140,12 @@ export const avatarUrlQuery = (path: string) =>
     queryKey: ["avatar-url", path],
     staleTime: 50 * 60 * 1000,
     queryFn: async (): Promise<string | null> => {
-      const { data, error } = await supabase.storage.from("avatars").createSignedUrl(path, 3600);
-      if (error) return null;
-      return data.signedUrl;
+      try {
+        const res = await getSignedMediaUrls({ data: { bucket: "avatars", paths: [path] } });
+        return res.urls[path] ?? null;
+      } catch {
+        return null;
+      }
     },
   });
 
@@ -247,7 +251,7 @@ export const clipsQuery = (userId: string) =>
       const [profilesRes, likesRes, signedRes] = await Promise.all([
         supabase.from("profiles").select("*").in("id", userIds),
         supabase.from("clip_likes").select("clip_id").eq("user_id", userId).in("clip_id", clipIds),
-        supabase.storage.from("clips").createSignedUrls(paths, 3600),
+        getSignedMediaUrls({ data: { bucket: "clips", paths } }).catch(() => ({ urls: {} as Record<string, string> })),
       ]);
 
       if (profilesRes.error) throw profilesRes.error;
@@ -255,15 +259,11 @@ export const clipsQuery = (userId: string) =>
 
       const profileMap = new Map((profilesRes.data ?? []).map((p) => [p.id, p]));
       const likedSet = new Set((likesRes.data ?? []).map((l) => l.clip_id));
-      const signedMap = new Map<string, string>();
-      for (const item of signedRes.data ?? []) {
-        if (item.path && item.signedUrl) signedMap.set(item.path, item.signedUrl);
-      }
 
       return clips.map((c) => ({
         ...c,
         author: profileMap.get(c.user_id) ?? null,
-        signedUrl: signedMap.get(c.video_path) ?? null,
+        signedUrl: signedRes.urls[c.video_path] ?? null,
         likedByMe: likedSet.has(c.id),
       }));
     },

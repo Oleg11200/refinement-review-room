@@ -400,6 +400,7 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      has_profile: { Args: { _user_id: string }; Returns: boolean }
     }
     Enums: {
       [_ in never]: never

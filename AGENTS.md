@@ -34,6 +34,6 @@ use the editor.
 - Data is read and written from the browser with the Supabase client plus React Query (`src/lib/queries.ts`); access is enforced by RLS and explicit `GRANT`s on every public table. Why: every table is per-user and RLS-scoped.
 - Matches are created only by the `handle_swipe` trigger and clip likes counts only by `sync_clip_likes_count`; clients never write `matches` or `clips.likes_count` directly. Why: prevents forging matches or counts.
 - Contact IDs live in `profile_contacts`, readable only by the owner and matched players; never add them to `profiles`. Why: profiles are visible to every signed-in player.
-- Both `avatars` and `clips` storage buckets are private; DB columns store storage paths and clients resolve signed URLs. Why: public buckets are restricted and signed URLs respect authenticated access.
+- Both `avatars` and `clips` storage buckets are private with owner-only `storage.objects` SELECT policies; `getSignedMediaUrls` (`src/lib/media.functions.ts`) verifies DB linkage and issues short-lived signed URLs for onboarded players. Why: prevents arbitrary storage file enumeration while letting players view avatars and clips.
 - App UI language is managed by `LanguageProvider` (`src/lib/i18n.tsx`) in `src/routes/__root.tsx`, hydrating `localStorage`/browser preference in `useEffect`. Why: avoids SSR hydration mismatches.
 - Live table updates go through `useTableInserts` (`src/hooks/use-table-inserts.ts`). Why: one place owns channel naming and cleanup.
